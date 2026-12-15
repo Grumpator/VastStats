@@ -19,7 +19,7 @@ export function machineDay(raw,day,devices,now=Date.now()){
   return {version:3,day,updatedAt:new Date(now).toISOString(),reported:fleet.length>0,byDevice};
 }
 export class EarningsSeries {
-  constructor({root,apiFactory,now=Date.now,signal,enabled=true,wait=ms=>pause(ms,undefined,{signal})}){Object.assign(this,{root:path.join(root,'earnings-series'),apiFactory,now,signal,enabled,wait});this.devices=new Map();this.cache=new Map();this.pending=new Map();this.failures=new Map();this.chain=Promise.resolve();this.lastRequest=-Infinity;this.closed=false;}
+  constructor({root,apiFactory,now=Date.now,signal,enabled=true,wait=ms=>pause(ms,undefined,{signal})}){Object.assign(this,{root:path.join(root,'earnings-series'),apiFactory,now,signal,enabled,wait});this.devices=new Map();this.cache=new Map();this.pending=new Map();this.failures=new Map();this.queue=[];this.working=false;this.chain=Promise.resolve();this.lastRequest=-Infinity;this.closed=false;}
   async open(){const saved=await readJson(path.join(this.root,'registry.json'));if(saved?.version===1)for(const d of saved.devices||[])if(/^device-[a-f0-9]{32}$/.test(d.deviceKey)&&/^\d+$/.test(d.id))this.devices.set(d.deviceKey,d);return this;}
   async setDevices(devices){
     this.devices=new Map(devices.map(d=>{
@@ -39,13 +39,38 @@ export class EarningsSeries {
     const ttl=age===0?1800000:age<=3?6*3600000:7*DAY;
     return now-checked<ttl;
   }
-  schedule(day){
-    if(!this.enabled||this.closed||this.pending.has(day)||this.now()-(this.failures.get(day)??-Infinity)<300000)return;
-    const request=this.chain.then(async()=>{
-      if(this.closed||this.signal?.aborted)return;
-      const delay=2500-(this.now()-this.lastRequest);if(delay>0)await this.wait(delay);this.lastRequest=this.now();
-      try{const start=Date.parse(day+'T00:00Z'),raw=await this.apiFactory().earnings(start,start+DAY),value=machineDay(raw,day,[...this.devices.values()],this.now());await atomicJson(path.join(this.root,'day-'+day+'.json'),value);this.cache.set(day,value);this.failures.delete(day);}catch{this.failures.set(day,this.now());}
-    });this.pending.set(day,request);this.chain=request.catch(()=>{});request.finally(()=>this.pending.delete(day)).catch(()=>{});
+  schedule(day,{force=false,priority=false}={}){
+    if(!this.enabled||this.closed)return;
+    if(this.pending.has(day)){
+      const index=this.queue.indexOf(day);if(priority&&index>0){this.queue.splice(index,1);this.queue.unshift(day);}
+      return this.pending.get(day).promise;
+    }
+    if(!force&&this.now()-(this.failures.get(day)??-Infinity)<300000)return;
+    let resolve;const promise=new Promise(done=>{resolve=done;});
+    this.pending.set(day,{promise,resolve});priority?this.queue.unshift(day):this.queue.push(day);
+    if(!this.working){
+      this.working=true;
+      this.chain=Promise.resolve().then(async()=>{
+        while(this.queue.length){
+          const day=this.queue.shift();
+          try{
+            if(this.closed||this.signal?.aborted)continue;
+            const delay=2500-(this.now()-this.lastRequest);if(delay>0)await this.wait(delay);this.lastRequest=this.now();
+            const start=Date.parse(day+'T00:00Z'),raw=await this.apiFactory().earnings(start,start+DAY),value=machineDay(raw,day,[...this.devices.values()],this.now());
+            await atomicJson(path.join(this.root,'day-'+day+'.json'),value);this.cache.set(day,value);this.failures.delete(day);
+          }catch{this.failures.set(day,this.now());}
+          finally{this.pending.get(day).resolve();this.pending.delete(day);}
+        }
+        this.working=false;
+      });
+    }
+    return promise;
+  }
+  async refreshRecent(){
+    // Queue yesterday first so today's higher-priority request is served first.
+    const today=Math.floor(this.now()/DAY)*DAY,days=[today-DAY,today].map(at=>new Date(at).toISOString().slice(0,10));
+    await Promise.all(days.map(day=>this.schedule(day,{force:true,priority:true})));
+    return !days.some(day=>this.failures.has(day));
   }
   async loadDay(day){
     if(!this.cache.has(day)){

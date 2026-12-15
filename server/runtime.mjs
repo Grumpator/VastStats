@@ -75,9 +75,23 @@ export async function createRuntime({config,now=Date.now,timers=globalThis,statu
       await earningsSeries.setDevices(devices);return earningsSeries.publicDevices();
     }});await store.publishEarnings({...report,machineTotals});
   },now,timers});
+  let manualRefresh=null,refreshAfter=-Infinity;
+  const refreshEarnings=()=>{
+    if(manualRefresh)return manualRefresh;
+    if(!config.key)return Promise.resolve({configured:false,failed:true,retryAfter:0});
+    if(now()<refreshAfter)return Promise.resolve({cooldown:true,retryAfter:Math.ceil((refreshAfter-now())/1000)});
+    refreshAfter=now()+60000;
+    manualRefresh=(async()=>{
+      // Refresh the roster/report before requesting recent per-machine reports.
+      await Promise.all([statusJob.run(),earningsJob.run()]);
+      const recent=await earningsSeries.refreshRecent();
+      return {failed:earningsJob.state.failed||statusJob.state.failed||!recent,retryAfter:Math.max(0,Math.ceil((refreshAfter-now())/1000))};
+    })().finally(()=>{manualRefresh=null;});
+    return manualRefresh;
+  };
   const health=()=>({ok:true,version:config.version??null,release:config.release??null,configured:!!config.key,mode:config.key?'collecting':'cache-only',status:{...statusJob.state,updatedAt:store.status?.updatedAt??null},history:{...historyJob.state,updatedAt:historyUpdatedAt},earnings:{...earningsJob.state,updatedAt:store.earningsReport?.updatedAt??null}});
   let startup=null;
-  return {store,statusJob,historyJob,earningsJob,health,market,settingsToken:config.settingsToken,
+  return {store,statusJob,historyJob,earningsJob,health,market,refreshEarnings,settingsToken:config.settingsToken,
     deviceRates:config.deviceRatesEnabled?(stamp)=>rateSnapshot?.updatedAt===stamp?rateSnapshot.rates:null:null,
     machineEarnings:(keys,range,group,suspended)=>earningsSeries.selected(keys,range,group,suspended),
     scopedEarnings:(report,suspended,days)=>earningsSeries.scopedReport(report,suspended,days),

@@ -1,5 +1,5 @@
-import {periodWindow} from './periods.js?v=1.3.7';
-import {mergeStatus} from './overview-model.js?v=1.3.7';
+import {periodWindow} from './periods.js?v=1.3.8';
+import {mergeStatus} from './overview-model.js?v=1.3.8';
 
 export function showingSuspended(){
   try{return globalThis.sessionStorage?.getItem('vaststats.showSuspended')==='1';}catch{return false;}

@@ -1,9 +1,10 @@
-import {element} from './ui.js?v=1.3.7';
-import {hourlyUsd} from './now.js?v=1.3.7';
-import {bindPopover} from './popover.js?v=1.3.7';
-import {duration} from './device-info.js?v=1.3.7';
-import {projectedDayEarnings} from './earnings-chart-model.js?v=1.3.7';
-import {chartDateRange,chartDays,chartScale,earningsChartSeries,earningsDefinitions,earningsSources,gpuGroups,rangeTotal,rankedPoints,reportedDayHours} from './earnings-chart-model.js?v=1.3.7';
+import {element} from './ui.js?v=1.3.8';
+import {hourlyUsd} from './now.js?v=1.3.8';
+import {bindPopover} from './popover.js?v=1.3.8';
+import {duration} from './device-info.js?v=1.3.8';
+import {projectedDayEarnings} from './earnings-chart-model.js?v=1.3.8';
+import {earningsBuckets,aggregateEarningsSeries,earningsBarLayout} from './earnings-chart-model.js?v=1.3.8';
+import {chartDateRange,chartDays,chartScale,earningsChartSeries,earningsDefinitions,earningsSources,gpuGroups,rangeTotal,rankedPoints,reportedDayHours} from './earnings-chart-model.js?v=1.3.8';
 
 const $=selector=>document.querySelector(selector),svgNS='http://www.w3.org/2000/svg';
 const dateLabel=day=>new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'}).format(Date.parse(day+'T00:00Z'));
@@ -19,32 +20,39 @@ export function createEarningsChart({get}){
   let snapshot=null,projections=new Map();
   const selections={source:new Set(earningsSources.map(d=>d.key)),machine:new Set(['totalUsd']),gpu:new Set(['totalUsd'])};
   const initialized=new Set(),windows=new Map();
-  let activeSeries=[],days=[],hoverIndex=0,resizeTimer,pollTimer,fetchGeneration=0,loading=false;
+  let activeSeries=[],days=[],buckets=[],hoverIndex=0,resizeTimer,pollTimer,fetchGeneration=0,loading=false;
+  const resolutionControl=$('#chart-resolution'),typeControl=$('#chart-type');
+  for(const [control,key] of [[resolutionControl,'earningsResolution'],[typeControl,'earningsChartType']]){
+    if([...control.options].some(option=>option.value===history.state?.[key]))control.value=history.state[key];
+    control.addEventListener('change',()=>{history.replaceState({...history.state,[key]:control.value},'');draw();});
+  }
   const windowKey=()=>range?mode+':'+range.from+':'+range.to:null;
   const devices=()=>mode==='gpu'?groups:roster;
   const selectedDevices=()=>devices().filter(device=>selections[mode].has(device.deviceKey)).slice(0,8).map(device=>device.deviceKey);
   function pollAfter(ms){pollTimer=setTimeout(()=>{pollTimer=undefined;loadDevices();},ms);}
   const tooltip=element('div','earnings-chart-tooltip');tooltip.hidden=true;tooltip.setAttribute('role','tooltip');document.body.append(tooltip);
   function detail(index=hoverIndex){
-    const day=days[index],content=element('dl','chart-point-details');
+    const day=days[index],bucket=buckets[index],content=element('dl','chart-point-details');
     for(const {label,color,value} of rankedPoints(activeSeries,index)){
       const name=element('dt'),swatch=element('span','chart-series-color');
       swatch.style.background=color;
       swatch.setAttribute('aria-hidden','true');
       name.append(swatch,element('span','chart-series-name',label));
-      content.append(name,element('dd','',value==null?'No report':hourlyUsd(value)));
+      const point=activeSeries.find(line=>line.label===label&&line.color===color)?.points[index];
+      content.append(name,element('dd','',value==null?'No report':hourlyUsd(value)+(point.reportedDays<point.days?' · '+point.reportedDays+'/'+point.days+' days reported':'')));
     }
     if(index===days.length-1){
       for(const estimate of [...projections.values()].sort((a,b)=>b.value-a.value)){
         const label=element('dt'),swatch=element('span','chart-series-color');
         swatch.style.background=estimate.color;
-        label.append(swatch,element('span','chart-series-name',estimate.label+' · estimated at midnight UTC'));
+        label.append(swatch,element('span','chart-series-name',estimate.label+' · including today’s estimate'));
         content.append(label,element('dd','',hourlyUsd(estimate.value)));
       }
     }
-    return {title:day?dateLabel(day)+(day===new Date().toISOString().slice(0,10)?' · so far':' · earnings'):'Daily earnings',content};
+    const label=bucket?(bucket.from===bucket.to?dateLabel(bucket.from):dateLabel(bucket.from)+' – '+dateLabel(bucket.to)):'';
+    return {title:day?label+(bucket.partial?' · partial period':bucket.to===new Date().toISOString().slice(0,10)?' · so far':' · earnings'):'Earnings',content};
   }
-  bindPopover($('#chart-info'),()=>({title:'Daily earnings',copy:'Period totals sum the reported UTC days in the selected range. Average $/h divides earnings by reported clock hours. By GPU estimates dollars per GPU-hour using each reporting machine’s last known GPU model and count. This includes idle time and assumes the hardware count stayed the same. Days with no report are skipped. Today counts up to the report check. A GPU estimate needs a known count for every included machine. For the combined fleet hourly rate, use By source. Vast reports fleet and machine amounts separately, so their totals can differ slightly. Select up to eight machines or GPU groups to plot.'}));
+  bindPopover($('#chart-info'),()=>({title:'Earnings',copy:'Day, Week and Month resolution sum reported UTC billing days within the selected range. Weeks start Monday; months start on the first. Boundary periods are clipped to your range and marked partial. Missing reports are not assumed to be zero. Bars stack selected components; Fleet total is a separate line when components are visible and may include unselected devices. Outlined dashed bar segments show today’s estimated additional earnings; dashed lines include that estimate in the last period. Estimates are excluded from recorded totals and averages. Average $/h divides earnings by reported clock hours, including idle time. By GPU uses each reporting machine’s last known GPU model and count. Today counts up to the report check. Vast reports fleet and machine amounts separately, so their totals can differ slightly. Select up to eight machines or GPU groups to plot.'}));
   function updateTable(){
     const focus=legend.contains(document.activeElement)?document.activeElement.value:null;
     legend.replaceChildren();
@@ -97,7 +105,7 @@ export function createEarningsChart({get}){
     clearTimeout(pollTimer);pollTimer=undefined;
     const group=mode,requested={...range},key=windowKey(),keys=selectedDevices();
     const state=windows.get(key);
-    if(state?.complete&&keys.every(id=>state.series.has(id)))return;
+    if(state?.complete&&Date.now()-state.checkedAt<60000&&keys.every(id=>state.series.has(id)))return;
     const generation=++fetchGeneration;loading=true;
     if(!state||!state.complete)status.textContent=state?.message||'Loading daily earnings history…';
     try{
@@ -108,7 +116,7 @@ export function createEarningsChart({get}){
       for(const item of result.series||[])series.set(item.deviceKey,item.daily);
       const failed=!!result.progress?.failed;
       const message=result.pending?'Loading history · '+result.progress.loaded+'/'+result.progress.total+' days':failed?'Some days are stale or unavailable':'';
-      windows.set(key,{series,totals:result.totals,hours:result.hours,gpuHours:result.gpuHours,complete:!result.pending&&!failed,message});
+      windows.set(key,{series,totals:result.totals,hours:result.hours,gpuHours:result.gpuHours,complete:!result.pending&&!failed,message,checkedAt:Date.now()});
       if(windows.size>32)windows.delete(windows.keys().next().value);
       status.textContent=message;
       if(result.pending)pollAfter(3500);
@@ -125,11 +133,12 @@ export function createEarningsChart({get}){
     tooltip.hidden=true;host.replaceChildren();range=null;projections.clear();$('#chart-period').textContent='';
     if(!report?.daily){host.append(element('p','chart-empty','Waiting for daily earnings.'));return;}
     try{range=chartDateRange($('#chart-range').value,{from:$('#chart-from').value,to:$('#chart-to').value,availableFrom:report.from});}catch(error){host.append(element('p','chart-empty',error.message));return;}
-    days=chartDays(range);hoverIndex=Math.min(hoverIndex,days.length-1);$('#chart-period').textContent=dateLabel(range.from)+' – '+dateLabel(range.to);
+    buckets=earningsBuckets(range,resolutionControl.value);days=buckets.map(bucket=>bucket.from);hoverIndex=Math.min(hoverIndex,days.length-1);$('#chart-period').textContent=dateLabel(range.from)+' – '+dateLabel(range.to);
+    $('#chart-title').textContent=({day:'Daily',week:'Weekly',month:'Monthly'})[resolutionControl.value]+' earnings';
+    $('#chart-info').setAttribute('aria-label','About '+$('#chart-title').textContent.toLowerCase()+' chart');
     const series=windows.get(windowKey())?.series;
     const enabled=mode==='source'?[...selections.source]:[...selectedDevices(),...(selections[mode].has('totalUsd')?['totalUsd']:[])];
     activeSeries=earningsChartSeries({daily:report.daily,devices:devices().map(d=>({...d,daily:series?.get(d.deviceKey)||[]})),range,mode,enabled});
-    const values=activeSeries.flatMap(s=>s.points.map(p=>p.value).filter(v=>v!==null));
     const now=Date.now(),rateAge=now-Date.parse(snapshot?.statusUpdatedAt);
     if(rateAge>=0&&rateAge<15*60_000){
       const current=new Map((snapshot.currentDevices??[]).map(device=>[device.deviceKey,device.rate]));
@@ -156,22 +165,37 @@ export function createEarningsChart({get}){
         const last=line.points.at(-1),estimate=projectedDayEarnings(last?.day,last?.value,rate,now);
         if(estimate===null)continue;
         projections.set(line.key,{label:line.label,color:line.color,value:estimate});
-        values.push(estimate);
       }
     }
+    const dailySeries=activeSeries;
+    activeSeries=aggregateEarningsSeries(dailySeries,buckets);
+    for(const line of activeSeries){
+      const projection=projections.get(line.key);
+      if(projection)projection.value+=line.points.at(-1).value-dailySeries.find(item=>item.key===line.key).points.at(-1).value;
+    }
+    const bars=typeControl.value==='bar'?earningsBarLayout(activeSeries,projections):null;
+    const values=activeSeries.flatMap(s=>s.points.map(p=>p.value).filter(v=>v!==null)).concat([...projections.values()].map(p=>p.value),bars?.values??[]);
     if(!activeSeries.length){host.append(element('p','chart-empty','Select a series to display.'));return;}
     if(!values.length){host.append(element('p','chart-empty',loading?'Loading daily earnings history…':'No earnings reported in this range.'));return;}
     const width=Math.max(280,host.clientWidth),height=300,left=54,right=16,top=18,bottom=40,plotWidth=width-left-right,plotHeight=height-top-bottom;
     const {min,max,step,decimals}=chartScale(values);
-    const x=i=>left+(days.length===1?plotWidth/2:i/(days.length-1)*plotWidth),y=value=>top+(max-value)/(max-min)*plotHeight;
-    const svg=svgElement('svg',{viewBox:`0 0 ${width} ${height}`,width:'100%',height,role:'img','aria-label':'Daily earnings chart. Hover or tap a day for the breakdown.'});
+    const x=i=>left+(bars?(i+.5)/days.length*plotWidth:days.length===1?plotWidth/2:i/(days.length-1)*plotWidth),y=value=>top+(max-value)/(max-min)*plotHeight;
+    const svg=svgElement('svg',{viewBox:`0 0 ${width} ${height}`,width:'100%',height,role:'img','aria-label':$('#chart-title').textContent+'. Hover or tap a period for the breakdown.'});
     for(let value=min;value<=max+step*.001;value+=step){
       const at=y(value);svg.append(svgElement('line',{x1:left,x2:width-right,y1:at,y2:at,stroke:'#e5e9e0','stroke-width':1}));
       svg.append(svgElement('text',{x:left-8,y:at+3,'text-anchor':'end',class:'chart-axis-label'},'$'+value.toFixed(decimals)));
     }
     const ticks=Math.max(2,Math.min(7,Math.floor(plotWidth/85))),indices=[...new Set(Array.from({length:ticks},(_,i)=>Math.round(i/(ticks-1)*(days.length-1))))];
-    for(const i of indices)svg.append(svgElement('text',{x:x(i),y:height-14,'text-anchor':i===0?'start':i===days.length-1?'end':'middle',class:'chart-axis-label'},shortDate.format(Date.parse(days[i]+'T00:00Z'))));
-    for(const series of activeSeries){
+    for(const i of indices){
+      const bucket=buckets[i],date=Date.parse((resolutionControl.value==='day'?bucket.from:bucket.start)+'T00:00Z');
+      const label=resolutionControl.value==='month'?new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',month:'short',year:'2-digit'}).format(date):(resolutionControl.value==='week'?'w/c ':'')+shortDate.format(date);
+      svg.append(svgElement('text',{x:x(i),y:height-14,'text-anchor':i===0?'start':i===days.length-1?'end':'middle',class:'chart-axis-label'},label));
+    }
+    if(bars){
+      const barWidth=Math.max(1,Math.min(64,plotWidth/days.length*.72));
+      for(const bar of bars.bars)svg.append(svgElement('rect',{x:x(bar.index)-barWidth/2,y:Math.min(y(bar.from),y(bar.to)),width:barWidth,height:Math.abs(y(bar.from)-y(bar.to)),fill:bar.estimated?'none':bar.color,stroke:bar.color,'stroke-width':bar.estimated?1.5:0,'stroke-dasharray':bar.estimated?'4 3':'none',rx:1}));
+    }
+    for(const series of bars?bars.overlay:activeSeries){
       let path='',connected=false;
       const projection=projections.get(series.key),last=series.points.length-1;
       const length=projection?last:series.points.length;
@@ -188,7 +212,7 @@ export function createEarningsChart({get}){
       }
     }
     const cursor=svgElement('line',{x1:left,x2:left,y1:top,y2:height-bottom,stroke:'#7c8c75','stroke-dasharray':'3 3',visibility:'hidden'});svg.append(cursor);
-    const nearest=event=>{const bounds=svg.getBoundingClientRect();hoverIndex=Math.max(0,Math.min(days.length-1,Math.round(((event.clientX-bounds.left)/bounds.width*width-left)/plotWidth*(days.length-1))));};
+    const nearest=event=>{const bounds=svg.getBoundingClientRect(),fraction=((event.clientX-bounds.left)/bounds.width*width-left)/plotWidth;hoverIndex=Math.max(0,Math.min(days.length-1,bars?Math.floor(fraction*days.length):Math.round(fraction*(days.length-1))));};
     svg.addEventListener('pointermove',event=>{nearest(event);const data=detail();tooltip.replaceChildren(element('strong','',data.title),data.content);tooltip.hidden=false;tooltip.style.left=Math.max(10,Math.min(innerWidth-tooltip.offsetWidth-10,event.clientX+12))+'px';tooltip.style.top=Math.max(10,Math.min(innerHeight-tooltip.offsetHeight-10,event.clientY-20))+'px';cursor.setAttribute('x1',x(hoverIndex));cursor.setAttribute('x2',x(hoverIndex));cursor.setAttribute('visibility','visible');});
     svg.addEventListener('pointerdown',nearest);svg.addEventListener('pointerleave',()=>{tooltip.hidden=true;cursor.setAttribute('visibility','hidden');});
     svg.addEventListener('keydown',event=>{if(['ArrowLeft','ArrowRight'].includes(event.key)){event.preventDefault();hoverIndex=Math.max(0,Math.min(days.length-1,hoverIndex+(event.key==='ArrowRight'?1:-1)));svg.setAttribute('aria-label',dateLabel(days[hoverIndex])+'. Press Enter for earnings.');}});
@@ -208,7 +232,7 @@ export function createEarningsChart({get}){
   $('#chart-range').addEventListener('change',()=>{$('#chart-custom-range').hidden=$('#chart-range').value!=='custom';changeView();});
   for(const id of ['chart-from','chart-to'])$('#'+id).addEventListener('change',changeView);
   new ResizeObserver(()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(draw,80);}).observe(host);
-  return {update(next,currentSnapshot){
+  return {invalidate(){windows.clear();fetchGeneration++;loading=false;clearTimeout(pollTimer);pollTimer=undefined;},update(next,currentSnapshot){
     snapshot=currentSnapshot;
     report=next;roster=report?.machines||[];groups=gpuGroups(roster);
     for(const [group,items] of [['machine',roster],['gpu',groups]]){

@@ -42,6 +42,50 @@ export function chartDateRange(preset,{from,to,availableFrom,now=Date.now()}={})
   return {from:start,to:end};
 }
 export function chartDays(range){const days=[];for(let at=Date.parse(range.from+'T00:00Z');at<=Date.parse(range.to+'T00:00Z');at+=DAY)days.push(new Date(at).toISOString().slice(0,10));return days;}
+export function earningsBuckets(range,resolution='day'){
+  if(!['day','week','month'].includes(resolution))throw Error('Invalid earnings resolution');
+  const buckets=[];
+  for(const day of chartDays(range)){
+    const date=new Date(day+'T00:00Z');
+    if(resolution==='week')date.setUTCDate(date.getUTCDate()-(date.getUTCDay()+6)%7);
+    if(resolution==='month')date.setUTCDate(1);
+    const start=date.toISOString().slice(0,10),endDate=new Date(date);
+    if(resolution==='month')endDate.setUTCMonth(endDate.getUTCMonth()+1);
+    else endDate.setUTCDate(endDate.getUTCDate()+(resolution==='week'?7:1));
+    const end=new Date(endDate.getTime()-DAY).toISOString().slice(0,10);
+    let bucket=buckets.at(-1);
+    if(bucket?.start!==start){bucket={start,end,from:day,to:day,days:[],partial:false};buckets.push(bucket);}
+    bucket.to=day;bucket.days.push(day);bucket.partial=bucket.from!==start||bucket.to!==end;
+  }
+  return buckets;
+}
+export function aggregateEarningsSeries(series,buckets){
+  return series.map(line=>{
+    const daily=new Map(line.points.map(point=>[point.day,point.value]));
+    return {...line,points:buckets.map(bucket=>{
+      const values=bucket.days.map(day=>daily.get(day)).filter(Number.isFinite);
+      return {day:bucket.from,value:values.length?values.reduce((sum,value)=>sum+value,0):null,reportedDays:values.length,days:bucket.days.length};
+    })};
+  });
+}
+// Totals are a separate overlay when components are visible, never another stack.
+export function earningsBarLayout(series,projections=new Map()){
+  const components=series.filter(line=>line.key!=='totalUsd'),stack=components.length?components:series;
+  const positive=[],negative=[],bars=[];
+  for(const line of stack)for(const [index,point] of line.points.entries()){
+    if(!Number.isFinite(point.value))continue;
+    const values=point.value>=0?positive:negative,from=values[index]??0,to=from+point.value;
+    bars.push({key:line.key,color:line.color,index,from,to,estimated:false});values[index]=to;
+  }
+  for(const line of stack){
+    const projection=projections.get(line.key),index=line.points.length-1,value=line.points[index]?.value;
+    if(!projection||!Number.isFinite(value))continue;
+    const delta=projection.value-value;if(delta<=0)continue;
+    const from=positive[index]??0,to=from+delta;
+    bars.push({key:line.key,color:line.color,index,from,to,estimated:true});positive[index]=to;
+  }
+  return {bars,values:[...positive,...negative].filter(Number.isFinite),overlay:components.length?series.filter(line=>line.key==='totalUsd'):[]};
+}
 export function chartScale(values){
   let min=Math.min(0,...values),max=Math.max(0,...values);if(max===min)max=min+1;
   const pad=(max-min)*.08;max+=pad;if(min<0)min-=pad;

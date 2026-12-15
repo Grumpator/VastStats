@@ -1,4 +1,4 @@
-import {cachedAPI,fleetURL} from './api.js?v=1.3.7';
+import {cachedAPI,fleetURL} from './api.js?v=1.3.8';
 export function statusSource({fetchImpl=fetch,now=Date.now,endpoint='/api/status'}={}){
   const get=cachedAPI({fetchImpl});
   const scopes=new Map();

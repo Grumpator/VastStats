@@ -5,9 +5,46 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {EarningsSeries,machineDay} from '../server/earnings-series.mjs';
 import {chartDateRange,chartDays,chartScale,earningsChartSeries,rankedPoints,rangeTotal} from '../public/earnings-chart-model.js';
+import {earningsBuckets,aggregateEarningsSeries,earningsBarLayout} from '../public/earnings-chart-model.js';
 
 const now=Date.parse('2026-11-07T12:00Z'),a='device-'+'a'.repeat(32),b='device-'+'b'.repeat(32);
 const devices=[{deviceKey:a,id:'101',name:'Alpha'},{deviceKey:b,id:'202',name:'Beta'}];
+test('earnings resolution clips UTC calendar buckets, preserves gaps and zero, and handles year and leap boundaries',()=>{
+  const weeks=earningsBuckets({from:'2026-12-30',to:'2027-01-05'},'week');
+  assert.deepEqual(weeks.map(({from,to,start,partial})=>({from,to,start,partial})),[
+    {from:'2026-12-30',to:'2027-01-03',start:'2026-12-28',partial:true},
+    {from:'2027-01-04',to:'2027-01-05',start:'2027-01-04',partial:true}
+  ]);
+  const month=earningsBuckets({from:'2024-02-01',to:'2024-03-02'},'month');
+  assert.equal(month[0].days.length,29);assert.equal(month[0].partial,false);assert.equal(month[1].partial,true);
+  const series=aggregateEarningsSeries([{key:'a',points:[{day:'2024-02-01',value:4},{day:'2024-02-02',value:-1},{day:'2024-03-01',value:0}]},{key:'b',points:[]}],month);
+  assert.deepEqual(series[0].points.map(p=>p.value),[3,0]);assert.deepEqual(series[1].points.map(p=>p.value),[null,null]);
+  assert.equal(series[0].points[0].reportedDays,2);assert.equal(series[0].points[0].days,29);
+  assert.throws(()=>earningsBuckets({from:'2026-01-01',to:'2026-01-02'},'year'));
+});
+test('bars keep fleet total out of the stack, separate negative adjustments and estimate only the added amount',()=>{
+  const line=(key,value)=>({key,color:'#abc',points:[{value}]});
+  const result=earningsBarLayout([line('gpu',4),line('storage',-1),line('totalUsd',3)],new Map([['gpu',{value:6}],['totalUsd',{value:5}]]));
+  assert.deepEqual(result.bars.map(({key,from,to,estimated})=>({key,from,to,estimated})),[
+    {key:'gpu',from:0,to:4,estimated:false},{key:'storage',from:0,to:-1,estimated:false},{key:'gpu',from:4,to:6,estimated:true}
+  ]);
+  assert.equal(result.overlay[0].key,'totalUsd');
+  assert.equal(earningsBarLayout([line('totalUsd',3)]).bars[0].to,3);
+});
+
+test('manual recent earnings jump ahead of backfill and coalesce dates already queued',async()=>{
+  const root=await mkdtemp(join(tmpdir(),'vaststats-earnings-priority-'));let time=now,series,release;
+  const gate=new Promise(resolve=>{release=resolve;}),calls=[];
+  try{
+    series=await new EarningsSeries({root,now:()=>time,wait:async ms=>{time+=ms;},apiFactory:()=>({earnings:async(start,end)=>{
+      calls.push(new Date(start).toISOString().slice(0,10));if(calls.length===1)await gate;return response(start,end);
+    }})}).open();await series.setDevices(devices);
+    series.schedule('2026-11-01');series.schedule('2026-11-02');series.schedule('2026-11-06');
+    await Promise.resolve();
+    const refresh=series.refreshRecent();release();assert.equal(await refresh,true);await series.chain;
+    assert.deepEqual(calls,['2026-11-01','2026-11-07','2026-11-06','2026-11-02']);
+  }finally{release?.();await series?.close();await rm(root,{recursive:true,force:true});}
+});
 function response(start,end){return {sday:start/86400000,eday:end/86400000-1,username:'PRIVATE',per_machine:[{machine_id:101,gpu_earn:6,sto_earn:.6,bwu_earn:1.2,bwd_earn:1.8},{machine_id:202,gpu_earn:4,sto_earn:.4,bwu_earn:.8,bwd_earn:1.2}],summary:{total_gpu:10,total_stor:1,total_bwu:2,total_bwd:3},per_day:[{day:start/86400000,gpu_earn:10,sto_earn:1,bwu_earn:2,bwd_earn:3}]};}
 
 test('chart ranges stay in UTC, clamp future dates and reject invalid/custom oversized ranges',()=>{

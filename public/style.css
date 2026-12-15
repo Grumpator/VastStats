@@ -528,6 +528,12 @@ h1{font-size:29px}
 .device-reliability-link{font:inherit;color:inherit;text-decoration:underline;text-underline-offset:3px}
 .chart-toolbar,.chart-controls,.chart-heading{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.chart-toolbar{justify-content:space-between}.chart-heading h2{font-size:16px}.chart-heading .metric-info{position:static}.chart-controls{gap:8px}.chart-controls .segments button{font-size:11px;padding:5px 12px}
 .chart-range-label select,.chart-custom-range input{border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink);padding:7px 9px;font:inherit;font-size:11px}
+.page-refresh{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;flex:none;padding:5px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink);cursor:pointer}
+.page-refresh svg{width:17px;height:17px}.page-refresh:disabled{cursor:wait;opacity:.6}.page-refresh:hover:not(:disabled){background:#edf4e8}.page-refresh:focus-visible{outline:2px solid #34845c;outline-offset:2px}
+.earnings-heading:has(.page-refresh){justify-content:flex-start;height:auto;min-height:28px}
+.refresh-feedback{font-size:11px;color:var(--muted)}.refresh-feedback:empty{display:none}
+@keyframes refresh-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:no-preference){.page-refresh[aria-busy=true] svg{animation:refresh-spin .8s linear infinite}}
 .chart-custom-range{display:flex;gap:12px;margin-top:12px;flex-wrap:wrap}.chart-custom-range label{font-size:11px;color:var(--muted);display:flex;gap:7px;align-items:center}
 .chart-subhead{display:flex;justify-content:space-between;gap:12px;margin:14px 0 10px;min-height:14px;font-size:10px;color:var(--muted);flex-wrap:wrap}
 .chart-series-toggle{display:flex;align-items:center;gap:7px;font-size:11px;cursor:pointer}.chart-series-toggle input{accent-color:#34845c;margin:0;width:12px;height:12px;flex:none}.chart-series-color{width:12px;height:3px;border-radius:2px;flex:none}.chart-series-name{overflow-wrap:anywhere}

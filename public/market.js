@@ -1,7 +1,7 @@
-import {element,icon} from './ui.js?v=1.3.7';
-import {bindPopover,closePopover} from './popover.js?v=1.3.7';
-import {percentLabel,reliabilityLabel} from './model.js?v=1.3.7';
-import {fleetURL} from './api.js?v=1.3.7';
+import {element,icon} from './ui.js?v=1.3.8';
+import {bindPopover,closePopover} from './popover.js?v=1.3.8';
+import {percentLabel,reliabilityLabel} from './model.js?v=1.3.8';
+import {fleetURL} from './api.js?v=1.3.8';
 
 const $=selector=>document.querySelector(selector);
 const decimal=new Intl.NumberFormat('en-GB',{maximumFractionDigits:1});

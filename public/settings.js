@@ -1,5 +1,5 @@
-import {cachedAPI,showingSuspended} from './api.js?v=1.3.7';
-import {element} from './ui.js?v=1.3.7';
+import {cachedAPI,showingSuspended} from './api.js?v=1.3.8';
+import {element} from './ui.js?v=1.3.8';
 
 const get=cachedAPI();
 const list=document.querySelector('#settings-devices');

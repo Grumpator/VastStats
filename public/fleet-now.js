@@ -1,11 +1,11 @@
-import {demoEarnings} from './earnings-demo.js?v=1.3.7';
-import {recordedPeriod} from './earnings-model.js?v=1.3.7';
-import {element,icon} from './ui.js?v=1.3.7';
-import {fleetSnapshot,demoData} from './model.js?v=1.3.7';
-import {statusSource} from './status-data.js?v=1.3.7';
-import {hourlyUsd} from './now.js?v=1.3.7';
-import {bindPopover} from './popover.js?v=1.3.7';
-import {showingSuspended} from './api.js?v=1.3.7';
+import {demoEarnings} from './earnings-demo.js?v=1.3.8';
+import {recordedPeriod} from './earnings-model.js?v=1.3.8';
+import {element,icon} from './ui.js?v=1.3.8';
+import {fleetSnapshot,demoData} from './model.js?v=1.3.8';
+import {statusSource} from './status-data.js?v=1.3.8';
+import {hourlyUsd} from './now.js?v=1.3.8';
+import {bindPopover} from './popover.js?v=1.3.8';
+import {showingSuspended} from './api.js?v=1.3.8';
 
 export function initialiseFleetNow(){
   const header=document.querySelector('.topbar');if(!header)return;
@@ -60,4 +60,5 @@ export function initialiseFleetNow(){
   refresh();setInterval(()=>{if(!document.hidden)refresh();},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
   document.addEventListener('fleet-settings-changed',refresh);
   document.addEventListener('fleet-scope-changed',refresh);
+  document.addEventListener('fleet-data-refreshed',refresh);
 }

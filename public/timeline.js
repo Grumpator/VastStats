@@ -1,4 +1,4 @@
-import {dayKey,addDays,midnight} from './model.js?v=1.3.7';
+import {dayKey,addDays,midnight} from './model.js?v=1.3.8';
 const HOUR=3600000;
 export function isoWeek(key){
   const date=new Date(key+'T12:00Z'),weekday=date.getUTCDay()||7;

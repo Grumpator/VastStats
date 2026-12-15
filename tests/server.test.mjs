@@ -51,6 +51,37 @@ test('job failures preserve last success and recover without leaking error messa
   assert.equal(job.state.lastSuccess,success);assert.equal(job.state.failed,true);assert.equal(JSON.stringify(job.state).includes('SECRET'),false);
   fail=false;await job.run();assert.equal(job.state.failed,false);await job.stop();
 });
+
+test('manual earnings refresh shares in-flight work, refreshes recent dates and enforces a fleet-wide cooldown',async()=>{
+  const f=await fixture(),gate=deferred();let runtime,time=now,calls=0;
+  try{
+    runtime=await createRuntime({config:{...readConfig({DATA_DIR:f.dataDir}),key:'test'},now:()=>time,statusCollector:async()=>status,
+      apiFactory:()=>({machines:async()=>({machines:[]}),earnings:async(start,end)=>{
+        calls++;if(calls===1)await gate.promise;
+        return {sday:start/86400000,eday:end/86400000-1,summary:{total_gpu:0,total_stor:0,total_bwu:0,total_bwd:0},per_machine:[],per_day:[{day:start/86400000,gpu_earn:0,sto_earn:0,bwu_earn:0,bwd_earn:0}]};
+      }})});
+    const first=runtime.refreshEarnings(),second=runtime.refreshEarnings();assert.equal(first,second);
+    gate.resolve();const result=await first;assert.equal(result.failed,false);assert.equal(calls,3);
+    assert.equal((await runtime.refreshEarnings()).cooldown,true);assert.equal(calls,3);
+  }finally{gate.resolve();await runtime?.close();await f.clean();}
+});
+
+test('manual earnings endpoint accepts same-site POST behind HTTPS proxies and rejects cross-site or unmarked requests',async()=>{
+  const f=await fixture();let runtime,server,calls=0;
+  try{
+    runtime=await createRuntime({config:readConfig({DATA_DIR:f.dataDir})});
+    runtime.refreshEarnings=async()=>{calls++;return {cooldown:calls>1,retryAfter:60};};
+    server=await createServer({runtime,publicDir:path.resolve('public')});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+    const base='http://127.0.0.1:'+server.address().port,url=base+'/api/earnings/refresh';
+    assert.equal((await fetch(url,{method:'POST'})).status,403);
+    assert.equal((await fetch(url,{method:'POST',headers:{'X-VastStats-Refresh':'1',Origin:'https://elsewhere.example'}})).status,403);
+    assert.equal(calls,0);
+    const headers={'X-VastStats-Refresh':'1',Origin:base.replace('http:','https:')};
+    assert.equal((await fetch(url,{method:'POST',headers})).status,200);
+    const response=await fetch(url,{method:'POST',headers});assert.equal(response.status,429);assert.equal(response.headers.get('retry-after'),'60');
+    assert.equal(calls,2);
+  }finally{if(server){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}await runtime?.close();await f.clean();}
+});
 test('storage persists across restarts, archives status and rejects a second writer',async()=>{
   const f=await fixture();let store;
   try{

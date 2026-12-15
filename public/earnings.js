@@ -1,10 +1,11 @@
-import {demoEarnings} from './earnings-demo.js?v=1.3.7';
-import {cachedAPI} from './api.js?v=1.3.7';
-import {hourlyUsd} from './now.js?v=1.3.7';
-import {recordedPeriod,recordedTotal} from './earnings-model.js?v=1.3.7';
-import {icon} from './ui.js?v=1.3.7';
-import {bindPopover} from './popover.js?v=1.3.7';
-import {createEarningsChart} from './earnings-chart.js?v=1.3.7';
+import {demoEarnings} from './earnings-demo.js?v=1.3.8';
+import {cachedAPI} from './api.js?v=1.3.8';
+import {hourlyUsd} from './now.js?v=1.3.8';
+import {recordedPeriod,recordedTotal} from './earnings-model.js?v=1.3.8';
+import {icon} from './ui.js?v=1.3.8';
+import {bindPopover} from './popover.js?v=1.3.8';
+import {createEarningsChart} from './earnings-chart.js?v=1.3.8';
+import {bindPageRefresh} from './page-refresh.js?v=1.3.8';
 
 const $=selector=>document.querySelector(selector),get=cachedAPI(),money=hourlyUsd;
 const stamp=value=>value?new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',dateStyle:'medium',timeStyle:'short'}).format(Date.parse(value))+' UTC':'Not yet checked';
@@ -12,6 +13,7 @@ let data=null;
 let loadGeneration=0;
 const chart=createEarningsChart({get});
 const demo=new URLSearchParams(location.search).has('demo');
+bindPageRefresh($('#refresh-earnings'),{endpoint:'/api/earnings/refresh',demo,onRefresh:async()=>{chart.invalidate();await load();}});
 const periods={today:'Today',week:'This week',month:'This month',total:'Total'};
 const figure=(report,key,now)=>key==='total'?recordedTotal(report):recordedPeriod(report,key,now);
 const accountReport=()=>data?.accountReport??(data?.report?.version===2?data.report:null);

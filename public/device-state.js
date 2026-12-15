@@ -1,5 +1,5 @@
-import {primaryDeviceState,ZONE} from './model.js?v=1.3.7';
-import {element,icon} from './ui.js?v=1.3.7';
+import {primaryDeviceState,ZONE} from './model.js?v=1.3.8';
+import {element,icon} from './ui.js?v=1.3.8';
 
 const maintenanceTime=new Intl.DateTimeFormat('en-GB',{timeZone:ZONE,dateStyle:'medium',timeStyle:'short'});
 

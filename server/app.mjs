@@ -76,6 +76,16 @@ export async function createServer({runtime,publicDir,now=Date.now}){
           send(200,{devices,editable:!!settingsDigest});return;
         }
       }
+      if(url.pathname==='/api/earnings/refresh'&&req.method==='POST'){
+        res.setHeader('Cache-Control','private, no-store');
+        const origin=req.headers.origin?new URL(req.headers.origin):null;
+        if((origin&&(!['http:','https:'].includes(origin.protocol)||origin.host!==req.headers.host))||req.headers['sec-fetch-site']==='cross-site'||req.headers['x-vaststats-refresh']!=='1'){
+          send(403,{error:'Refresh must be requested from this dashboard.'});return;
+        }
+        const result=await runtime.refreshEarnings();
+        if(result.retryAfter)res.setHeader('Retry-After',String(result.retryAfter));
+        send(result.configured===false?503:result.cooldown?429:result.failed?502:200,result);return;
+      }
       if(!['GET','HEAD'].includes(req.method)){
         res.setHeader('Allow',url.pathname==='/api/settings/devices'?'GET, HEAD, PUT':'GET, HEAD');
         send(405,{error:'Method not allowed'});return;
