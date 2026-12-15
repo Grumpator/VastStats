@@ -5,27 +5,27 @@ Origin: VastStats
 Label: VastStats
 Suite: stable
 Codename: stable
-Date: Fri, 20 Nov 2026 21:08:36 GMT
+Date: Tue, 15 Dec 2026 01:13:46 GMT
 Architectures: amd64 arm64
 Components: main
 Acquire-By-Hash: yes
 Description: VastStats Debian and Ubuntu packages
 SHA256:
- 1798b2caf32be57cee68525a89a84bd0a86b5443c9944fc211484356e1699944 9636 main/binary-amd64/Packages
- 18b5bbda183747c6a91bd0967e6097e94fd77211127fe73dfe21365beb0f8156 2002 main/binary-amd64/Packages.gz
- 1798b2caf32be57cee68525a89a84bd0a86b5443c9944fc211484356e1699944 9636 main/binary-arm64/Packages
- 18b5bbda183747c6a91bd0967e6097e94fd77211127fe73dfe21365beb0f8156 2002 main/binary-arm64/Packages.gz
+ 302893ac474a91b1eb91a25b9876b893941b8a2f0f774fd9e0877f95d6ff9590 10439 main/binary-amd64/Packages
+ 1ff69667f81806c21d4b7a3dca79ce33464094dbea544e9a117d2c95507fef61 2132 main/binary-amd64/Packages.gz
+ 302893ac474a91b1eb91a25b9876b893941b8a2f0f774fd9e0877f95d6ff9590 10439 main/binary-arm64/Packages
+ 1ff69667f81806c21d4b7a3dca79ce33464094dbea544e9a117d2c95507fef61 2132 main/binary-arm64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iQGzBAEBCAAdFiEEKxueSXplhVRkop1zkN1i2CxSVQIFAmsAttQACgkQkN1i2CxS
-VQLSHQwAxN0ohAgophh17+bFR9gR4nKosCXaOXEEgofCvcSFm6h5hZ9tEEfmo8Vq
-I46E7qUTJ0eVGcvNifeAl0HIkmXNwHXMBTqovlwnLEthELwPPnkYeIOfs+adqSt1
-iQzQIr6BbUegfA7h/U1GXbJ4xhjPBwOVmgre5Bk3SVJoD3YeucUQVxXtF7zRGLun
-tvNnmLHo7yKkWzd+mhRCs+uAIxfob2ItkOofKByN6lCi3xNJ2IQGBBmzC1RmHLkl
-5j4IJ4d95y9A3J5g24ah8X+Nau2eSjDOI93z/Z8qTaKLG7Yn9qrarlapqyPUsQBT
-NmQR7fxf2j/p2dYrwxPZ+iIyGM2grSOlGXQV4dj0ftyU8+WhX/wxVh+rkT8iq163
-hbd+EoNcHrp4W0G/XBMFq5Ia3CuJ+03GshfbCml1gYs3SwkrdTqyXZk5MxTtLCt8
-NdP2ZX+P/dcT33hREyEHkFSkp74MjxxFWs8WpdPwmaW3e0OLIa+O0rnnkDfQmahn
-8/seQO3u
-=3FvT
+iQGzBAEBCAAdFiEEKxueSXplhVRkop1zkN1i2CxSVQIFAmsglEoACgkQkN1i2CxS
+VQJKBQwAsrQIXBkuAJUFnw/pSLjWpXhDqWPypapm4SLiW5L4C5Ubkritc9u2Qsz1
+H3Aio2fqkHLrE0WFAOiC8BJigdNNNZ2Uc5UEsxFFfdGvXkm0KBNF3KTs1qssToeM
+GgvZKP4Eq6cxCc+h6z0GZahFexDx9BBEO8sCTLrW8k9cUEQG9GSQqBhtB2/Ub1Qj
+VvG33r+xX4rJodiI2QZDdl3E1TxhVs+1RHjAyd1jCNqfOnhEdK5yH+QD70sYoL0U
+VIWGZMfoPNHaLiD95hQNVXKvwLRnViBm9TeE9ib1iziySuVe32UZKQEmRBbQZTtK
++SAI2rI2PVI82a2v7nqd1q12C6Jy/vxGN4vcDxw4On6oM7pKXo66CLHLpj4CqETi
+tNwyHnWQAbKxM2exEIphtVyWPQGDX2jTS4hNrt9r/OpWhbZQ7GrhwWkmBxS3Gbk7
+bvVbPrWDOXSoM5ZkcNTs/wi5ZsECr9o7XgwN6POOwBcuUmOjQC40kx/iXKArR4l+
+FW5poXuE
+=RC/+
 -----END PGP SIGNATURE-----

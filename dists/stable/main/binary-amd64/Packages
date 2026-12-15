@@ -202,3 +202,20 @@ Size: 215630
 SHA256: f5fbec09d7e3a6e83415efa5a92289abff148d7cfdda594a4575fdf00f9f2b04
 SHA512: 72f9b31874840653e60771fe9cc2c65ce7213e66bbf3d8a71dfa5741340a3980b1df8d43b866f789ac411323690a5c123e915d040fba7d22bf0338260375bcf6
 
+Package: vaststats
+Version: 1.3.8
+Architecture: all
+Section: utils
+Priority: optional
+Maintainer: VastStats maintainers <Grumpator@users.noreply.github.com>
+Depends: nodejs (>= 24), debconf (>= 0.5) | debconf-2.0, adduser, init-system-helpers (>= 1.54), systemd
+Installed-Size: 503
+Homepage: https://github.com/Grumpator/VastStats
+Description: Vast.ai fleet occupancy dashboard
+ Runs a local Node.js dashboard and periodic read-only telemetry collectors.
+ Configuration and persistent history are retained during upgrades.
+Filename: pool/main/v/vaststats/vaststats_1.3.8_all.deb
+Size: 218594
+SHA256: f6cbb6077a5f2d2397a19e49a3313ea545adb0404df677fafb2888b95604b98e
+SHA512: 0c281a26def7cfc9f3aa878fd84168bc8740fdaf75f7328309c18eb539aafb152e7f853547cac1a7a754b5c86f310d6f252867b20cef2dbb9539ae30452c6ef5
+
